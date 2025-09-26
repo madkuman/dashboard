@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Antrean Resep</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #f3f4f6, #e0f2fe);
+      margin: 0;
+      padding: 10px;
+      font-size: 30px;
+    }
+    .controls {
+      margin-bottom: 20px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      border-top: 6px solid #3b82f6;
+      height: 500px;
+    }
+    .card-selesai {
+      background: rgb(178, 249, 197);
+      border-radius: 12px;
+      padding: 30px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+      border-top: 6px solid #0f3f02;
+      height: 500px;
+    }
+    h2 {
+      margin-top: 0;
+      margin-bottom: 15px;
+      color: #1e3a8a;
+      text-align: center;
+    }
+    h3 {
+      margin-top: 1;
+      margin-bottom: 15px;
+      color: #1e3a8a;
+      text-align: left;
+    }
+    .list-container {
+      height: 430px;
+      overflow: hidden;
+      position: relative;
+    }
+    .list-container-selesai {
+      height: 430px;
+      overflow: hidden;
+      position: relative;
+    }
+    .scroll-content {
+      animation: scrollUp linear infinite;
+    }
+    @keyframes scrollUp {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-50%); }
+    }
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 10px 12px;
+      margin-bottom: 5px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      background: #f9fafb;
+    }
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .item-right {
+      /* display: flex; */
+      align-items: top;
+      /* gap: 10px; */
+    }
+    .item p:last-child {
+      margin-bottom: 0;
+    }
+    .queue-number {
+      font-weight: bold;
+      font-size: 1.2em;
+      color: #fff;
+      background: #0ea5e9;
+      border-radius: 50%;
+      width: 72px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .queue-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .queue-badge {
+      margin-top: 4px;
+      padding: 2px 6px;
+      font-size: 0.75em;
+      font-weight: bold;
+      color: white;
+      background: #3b82f6; /* biru, bisa ganti */
+      border-radius: 6px;
+      font-size: small;
+    }
+    .badge {
+      padding: 5px 10px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 0.9em;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+    .red { background: #ef4444; }
+    .yellow { background: #f59e0b; }
+    .green { background: #10b981; }
+    .gray { background: #6b7280; }
+    .count {
+      font-size: medium;
+      text-align: left;
+      margin-top: 10px;
+      margin-bottom: 10px;
+      font-weight: bold;
+      color: #2c3e50;
+    }
+    .card-text p {
+      margin: 2px 0;   /* jarak antar baris */
+      line-height: 1.2; /* rapatkan tinggi baris */
+    }
+  </style>
+  <script>
+    let refreshInterval = 300000; // default 30 detik
+    let scrollDuration = 120; // default 20 detik
+
+    function getBadgeClass(status) {
+      switch(status) {
+        case "penyiapan": return "badge red";
+        case "pengemasan": return "badge yellow";
+        case "penyerahan": return "badge green";
+        default: return "badge gray";
+      }
+    }
+
+    function getBadgeIcon(status) {
+      switch(status) {
+        case "penyiapan": return "🕒";
+        case "pengemasan": return "⏳";
+        case "penyerahan": return "✅";
+        default: return "📦";
+      }
+    }
+
+    async function fetchData() {
+      try {
+        const response = await fetch("http://10.10.20.25:8080/api/dashboard_status");
+        const data = await response.json();
+        renderList("racikan-list", data.racikan_belum_selesai, data.jumlah_racikan_belum_selesai, "racikan-count-belum-selesai");
+        renderList("racikan-list-selesai", data.racikan_selesai, data.jumlah_racikan_selesai, "racikan-count-selesai");
+        renderList("nonracikan-list", data.nonracikan_belum_selesai, data.jumlah_nonracikan_belum_selesai, "nonracikan-count-belum-selesai");
+        renderList("nonracikan-list-selesai", data.nonracikan_selesai, data.jumlah_nonracikan_selesai, "nonracikan-count-selesai");
+      } catch (error) {
+        console.error("Gagal mengambil data:", error);
+        showError();
+      }
+    }
+
+    function renderList(containerId, list, jumlah, countId) {
+      const container = document.getElementById(containerId);
+      let html = `<div class='scroll-content' style="animation-duration:${scrollDuration}s">`;
+      list.concat(list).forEach((item, index) => {
+        const nomor = (index % list.length) + 1;
+        html += `
+          <div class="item">
+            <div class="item-left">
+              <div class="queue-wrapper">
+                <div class="queue-badge">${item.nomor_antrian}</div>
+              </div>
+              <div class="card-text">
+                <p><strong>${item.nama}</strong> (${item.rm})</p>
+                <p style="color: gray; font-size: 0.9em;">${item.poli} / ${item.dokter}</p>
+              </div>
+            </div>
+            <p style="color: gray; font-size: 0.9em; margin-top:0; text-align: center">Jam Resep<br> ${item.created_at} <br>
+              ${item.status !== "penyerahan" ? `<span class="${getBadgeClass(item.status)}">${item.status}</span>` : ""}
+            </p>
+          </div>
+        `;
+      });
+      html += "</div>";
+      container.innerHTML = html;
+      // 👉 tampilkan jumlah resep
+      document.getElementById(countId).innerText = "Jumlah Resep: " + jumlah;
+    }
+
+    function showLoading() {
+      document.getElementById("racikan-list").innerHTML = "<p style='text-align:center;color:gray'>Loading...</p>";
+      document.getElementById("nonracikan-list").innerHTML = "<p style='text-align:center;color:gray'>Loading...</p>";
+      document.getElementById("racikan-list-selesai").innerHTML = "<p style='text-align:center;color:gray'>Loading...</p>";
+      document.getElementById("nonracikan-list-selesai").innerHTML = "<p style='text-align:center;color:gray'>Loading...</p>";
+    }
+
+    function showError() {
+      document.getElementById("racikan-list").innerHTML = "<p style='text-align:center;color:red'>Belum ada resep / Gagal memuat data</p>";
+      document.getElementById("nonracikan-list").innerHTML = "<p style='text-align:center;color:red'>Belum ada resep / Gagal memuat data</p>";
+      document.getElementById("racikan-list-selesai").innerHTML = "<p style='text-align:center;color:red'>Belum ada resep / Gagal memuat data</p>";
+      document.getElementById("nonracikan-list-selesai").innerHTML = "<p style='text-align:center;color:red'>Belum ada resep / Gagal memuat data</p>";
+    }
+
+    function maskName(name) {
+      const parts = name.split(" ");
+      return parts.map(part => {
+        if (part.length <= 2) return part;
+        return part.slice(0, 2) + "*".repeat(part.length - 2);
+      }).join(" ");
+    }
+
+    function initDashboard() {
+      showLoading();
+      fetchData();
+      setInterval(() => {
+        showLoading();
+        fetchData();
+      }, refreshInterval);
+    }
+
+    window.onload = () => {
+      initDashboard();
+
+      // document.getElementById("refresh-select").addEventListener("change", function() {
+      //   refreshInterval = parseInt(this.value) * 1000;
+      //   initDashboard();
+      // });
+
+      // document.getElementById("scroll-select").addEventListener("change", function() {
+      //   scrollDuration = parseInt(this.value);
+      //   fetchData();
+      // });
+    };
+  </script>
+</head>
+<body>
+  <!-- <div class="controls">
+    <label>Refresh setiap: 
+      <select id="refresh-select">
+        <option value="15">15 detik</option>
+        <option value="30" selected>30 detik</option>
+        <option value="60">60 detik</option>
+      </select>
+    </label>
+    &nbsp;&nbsp;
+    <label>Kecepatan scroll (detik): 
+      <select id="scroll-select">
+        <option value="10">10</option>
+        <option value="20" selected>20</option>
+        <option value="30">30</option>
+        <option value="40">40</option>
+      </select>
+    </label>
+  </div> -->
+
+  <div class="grid">
+    <div class="card">
+      <h2>Resep Racikan</h2>
+      <div id="racikan-list" class="list-container">
+        <p style="text-align:center;color:gray">Loading...</p>
+      </div>
+      <div id="racikan-count-belum-selesai" class="count"></div>
+    </div>
+    <div class="card">
+      <h2>Resep Non-Racikan</h2>
+      <div id="nonracikan-list" class="list-container">
+        <p style="text-align:center;color:gray">Loading...</p>
+      </div>
+      <div id="nonracikan-count-belum-selesai" class="count"></div>
+    </div>
+    <div class="card-selesai">
+      <h2>Resep Racikan Selesai</h2>
+      <div id="racikan-list-selesai" class="list-container-selesai">
+        <p style="text-align:center;color:gray">Loading...</p>
+      </div>
+      <div id="racikan-count-selesai" class="count"></div>
+    </div>
+    <div class="card-selesai">
+      <h2>Resep Non-Racikan Selesai</h2>
+      <div id="nonracikan-list-selesai" class="list-container-selesai">
+        <p style="text-align:center;color:gray">Loading...</p>
+      </div>
+      <div id="nonracikan-count-selesai" class="count"></div>
+    </div>
+  </div>
+</body>
+</html>

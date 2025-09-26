@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Ketersediaan Tempat Tidur</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+      margin-bottom: 20px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      border-radius: 15px;
+      padding: 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+      transition: transform 0.2s ease;
+      color: white;
+    }
+    .card .item{
+        overflow-wrap: break-word;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+    }
+
+    .ruangan {
+      font-size: 1.5em;
+      font-weight: bold;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .info {
+      margin: 8px 0;
+      font-size: 1.5em;
+    }
+
+    .kapasitas { font-weight: bold; }
+    .kosong { font-weight: bold; }
+    .terisi { font-weight: bold; }
+
+    /* Warna background indikator */
+    .bg-hijau { background: #27ae60; }
+    .bg-kuning { background: #f39c12; }
+    .bg-merah { background: #e74c3c; }
+
+    footer {
+      text-align: center;
+      margin-top: 30px;
+      font-size: 0.9em;
+      color: #555;
+    }
+
+    #lastUpdate {
+      margin-top: 5px;
+      font-size: 0.9em;
+      color: #333;
+      font-weight: bold;
+    }
+    @media screen and (min-width: 1920px) {
+    .ruangan {
+        font-size: 3.5em;   /* lebih besar */
+    }
+
+    .info {
+        font-size: 2em;     /* angka lebih jelas */
+    }
+
+    footer, #lastUpdate {
+        font-size: 1.3em;   /* agak lebih besar agar tetap terbaca */
+    }
+    }
+  </style>
+</head>
+<body>
+  <h1>Ketersediaan Tempat Tidur Rawat Inap</h1>
+  <div class="grid" id="dashboard"></div>
+  <footer>
+    Data diperbarui otomatis setiap 30 menit
+    <div id="lastUpdate">Terakhir diperbarui: -</div>
+  </footer>
+
+  <script>
+    const API_URL = "http://10.10.20.25:8080/api/rawat_inap/bangsal"; 
+
+    async function fetchData() {
+      try {
+        const response = await fetch(API_URL);
+        const result = await response.json();
+
+        if (result.code === 200 && result.data) {
+          renderDashboard(result.data);
+          updateLastUpdateTime();
+        } else {
+          document.getElementById("dashboard").innerHTML = "<p>Gagal memuat data</p>";
+        }
+      } catch (error) {
+        console.error("Error fetching data:", error);
+        document.getElementById("dashboard").innerHTML = "<p>Terjadi kesalahan mengambil data</p>";
+      }
+    }
+
+    function renderDashboard(data) {
+      const container = document.getElementById("dashboard");
+      container.innerHTML = "";
+
+      data.forEach(item => {
+        const card = document.createElement("div");
+
+        // Tentukan warna background berdasarkan jumlah TT kosong
+        let bgClass = "bg-merah"; // default merah
+        if (item.tt_kosong >= 10) {
+          bgClass = "bg-hijau";
+        } else if (item.tt_kosong > 0) {
+          bgClass = "bg-kuning";
+        }
+
+        card.className = "card " + bgClass;
+
+        card.innerHTML = `
+          <div class="ruangan">${item.nama}</div>
+          <div class="info kapasitas">Kapasitas: ${item.tt_kapasitas}</div>
+          <div class="info terisi">Terisi: ${item.tt_terisi}</div>
+          <div class="info kosong">Kosong: ${item.tt_kosong}</div>
+        `;
+
+        container.appendChild(card);
+      });
+    }
+
+    function updateLastUpdateTime() {
+      const now = new Date();
+      const formatted = now.toLocaleString("id-ID", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit"
+      });
+      document.getElementById("lastUpdate").textContent = "Terakhir diperbarui: " + formatted;
+    }
+
+    // pertama kali load
+    fetchData();
+
+    // auto refresh tiap 30 menit (1800000 ms)
+    setInterval(fetchData, 1800000);
+  </script>
+</body>
+</html>
